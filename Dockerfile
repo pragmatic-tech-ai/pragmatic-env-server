@@ -67,6 +67,7 @@ RUN groupadd --system --gid 10001 pragmatic && useradd --system --create-home --
 WORKDIR /workspace/pragmatic-env-server
 
 FROM runtime AS pragmatic-env-server
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=build /workspace/pragmatic-env-server/package.json /workspace/pragmatic-env-server/package.json
 COPY --from=build /workspace/pragmatic-env-server/node_modules /workspace/pragmatic-env-server/node_modules
 COPY --from=build /workspace/pragmatic-env-server/packages/pragmatic-identity-engine-binding/package.json /workspace/pragmatic-env-server/packages/pragmatic-identity-engine-binding/package.json
