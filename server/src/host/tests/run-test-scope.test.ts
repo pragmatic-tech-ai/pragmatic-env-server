@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { InMemoryMessageSocket, WebSocketMessageReader, WebSocketMessageWriter, createMessageConnection, NullLogger, RunTestProtocol, ApplicationDeployProtocol, AppDataProtocol, PragmaticAppProtocol, GraphProtocol, DataSharingProtocol, DataAssignmentProtocol, ErrorCodes, type AppDeployResultDto, type CypherAppDeployParamsDto } from '@pragmatic-tech-ai/pragmatic-protocol'
+import { InMemoryMessageSocket, WebSocketMessageReader, WebSocketMessageWriter, createMessageConnection, NullLogger, RunTestProtocol, ApplicationDeployProtocol, AppDataProtocol, PragmaticAppProtocol, GraphProtocol, CypherProtocol, DataSharingProtocol, DataAssignmentProtocol, ErrorCodes, type AppDeployResultDto, type CypherAppDeployParamsDto } from '@pragmatic-tech-ai/pragmatic-protocol'
 import { AccessContext, Principal, PrincipalKind, Realm, RealmKind, Grant, Role, ResourceRef, ResourceKind, ResourceAuthorizationPolicy, DevelopMethods, RunTestMethods, ScopedAccessContext, TokenScope, TokenScopeGate } from '@pragmatic-tech-ai/pragmatic-identity'
 import type { SolutionManagerService } from '@pragmatic-tech-ai/todl'
 import type { ILanguageService } from '@pragmatic-tech-ai/todl/solution-services/lsp'
@@ -49,15 +49,16 @@ class RunTestFixture
     }
 }
 
-test('the run-test scope allows exactly runtime/run-test, application list and graph loaded', () =>
+test('the run-test scope allows exactly runtime/run-test, application list, graph loaded and read-only cypher/query', () =>
 {
     const gate = TokenScopeGate.For([TokenScope.RunTest])
     assert.equal(TokenScope.RunTest, 'environment-run-test')
     assert.equal(gate.Allows(RunTestProtocol.Load.method), true)
     assert.equal(gate.Allows(PragmaticAppProtocol.List.method), true)
     assert.equal(gate.Allows(GraphProtocol.Loaded.method), true)
+    assert.equal(gate.Allows(CypherProtocol.Query.method), true)
     assert.equal(gate.Allows(RunTestFixture.DataWriteMethod), false)
-    assert.deepEqual([...RunTestMethods.All], [RunTestProtocol.Load.method, PragmaticAppProtocol.List.method, GraphProtocol.Loaded.method])
+    assert.deepEqual([...RunTestMethods.All], [RunTestProtocol.Load.method, PragmaticAppProtocol.List.method, GraphProtocol.Loaded.method, CypherProtocol.Query.method])
     for (const method of [ApplicationDeployProtocol.Deploy.method, AppDataProtocol.Write.method, PragmaticAppProtocol.Open.method, GraphProtocol.Create.method, GraphProtocol.Delete.method, DataSharingProtocol.Share.method, DataAssignmentProtocol.Assign.method])
     {
         assert.equal(gate.Allows(method), false, method)

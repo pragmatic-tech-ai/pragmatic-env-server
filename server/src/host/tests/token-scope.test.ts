@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { PrincipalKind, Realm, RealmKind, Principal, PresentedSecret, TokenScope, TokenScopeGate, ScopedAccessContext, ScopedMethods } from '@pragmatic-tech-ai/pragmatic-identity'
 import { FakeStorage } from '@pragmatic-tech-ai/todl-runtime'
 import { ServerIdentityPack } from '@pragmatic-tech-ai/pragmatic-identity-store'
-import { ApplicationDeployProtocol, GraphProtocol, LanguageProtocol, PragmaticAppProtocol, RunTestProtocol, SolutionProtocol, StorageProtocol } from '@pragmatic-tech-ai/pragmatic-protocol'
+import { ApplicationDeployProtocol, CypherProtocol, GraphProtocol, LanguageProtocol, PragmaticAppProtocol, RunTestProtocol, SolutionProtocol, StorageProtocol } from '@pragmatic-tech-ai/pragmatic-protocol'
 import { ConnectionAuthenticator } from '../connection-authenticator.js'
 
 class ScopeFixture
@@ -39,13 +39,14 @@ test('the contribute scope allows graph/contribute and graph/list only', () =>
     assert.equal(gate.Allows(GraphProtocol.Delete.method), false)
 })
 
-test('the inspect scope allows only the three read methods', () =>
+test('the inspect scope allows the read methods including read-only cypher/query', () =>
 {
     const gate = TokenScopeGate.For([TokenScope.Inspect])
     assert.equal(TokenScope.Inspect, 'environment-inspect')
     assert.equal(gate.Allows(PragmaticAppProtocol.List.method), true)
     assert.equal(gate.Allows(GraphProtocol.List.method), true)
     assert.equal(gate.Allows(GraphProtocol.Loaded.method), true)
+    assert.equal(gate.Allows(CypherProtocol.Query.method), true)
     assert.equal(gate.Allows(ApplicationDeployProtocol.Deploy.method), false)
     assert.equal(gate.Allows(GraphProtocol.Contribute.method), false)
 })
@@ -100,6 +101,7 @@ test('every method a scope names is the wire method pragmatic-protocol declares 
         [M.LanguageSignatureHelp, LanguageProtocol.SignatureHelpAt.method], [M.LanguageCodeActions, LanguageProtocol.CodeActions.method],
         [M.LanguageFormat, LanguageProtocol.FormatDocument.method], [M.LanguageDiagnostics, LanguageProtocol.DiagnosticsFor.method],
         [M.GraphList, GraphProtocol.List.method], [M.GraphContribute, GraphProtocol.Contribute.method], [M.GraphLoaded, GraphProtocol.Loaded.method],
+        [M.GraphQuery, CypherProtocol.Query.method],
         [M.RunTestLoad, RunTestProtocol.Load.method], [M.ApplicationList, PragmaticAppProtocol.List.method],
         [M.ApplicationDeploy, ApplicationDeployProtocol.Deploy.method],
     ]
