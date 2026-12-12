@@ -34,7 +34,7 @@
     "@pragmatic-tech-ai/todl-runtime": "^0.7.1"
   },
   "dependencies": {
-    "@pragmatic-tech-ai/pragmatic-graph": "^0.6.0",
+    "@pragmatic-tech-ai/pragmatic-graph": "^0.7.0",
     "@pragmatic-tech-ai/pragmatic-identity": "^0.43.0"
   },
   "peerDependencies": {
