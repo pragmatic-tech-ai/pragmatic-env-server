@@ -2,14 +2,31 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { IStorage, StorageEntry } from '@pragmatic-tech-ai/todl-runtime'
 import type { ContributedPackageDto, GraphRefParamsDto, GraphSummaryDto } from '@pragmatic-tech-ai/pragmatic-protocol'
-import { DevGraphStore, type DevGraphRow } from '../dev-graph-store.js'
+import { DevGraphStore, type DevGraphRow, type PackageRef } from '../dev-graph-store.js'
 import type { EnvServerDatabase } from '../../../storage/env-server-database.js'
 import { EnvServerRegistry } from '../../../storage/env-server-registry.js'
 import { EnvironmentRecords } from '../../../storage/environment-records.js'
 import { EnvServerTestDatabase } from '../../../storage/tests/env-server-test-database.js'
 import { GraphPackageIngest } from '../graph-package-ingest.js'
 import { GraphPackageReader } from '../graph-package-reader.js'
-import { DevGraphService, GraphExistsError, GraphNameInvalidError, GraphNotFoundError } from '../dev-graph-service.js'
+import { DevGraphService, GraphExistsError, GraphNameInvalidError, GraphNotFoundError, type IDevGraphMaterializer } from '../dev-graph-service.js'
+
+/** Records the materialize/clear calls a contribute/delete makes (the dev loaded-graph host in production). */
+class SpyMaterializer implements IDevGraphMaterializer
+{
+    public readonly Materialized: { name: string; packages: PackageRef[] }[] = []
+    public readonly Cleared: string[] = []
+
+    public async Materialize(graphName: string, packages: readonly PackageRef[]): Promise<void>
+    {
+        this.Materialized.push({ name: graphName, packages: packages.map(p => ({ id: p.id, version: p.version })) })
+    }
+
+    public async Clear(graphName: string): Promise<void>
+    {
+        this.Cleared.push(graphName)
+    }
+}
 
 class MemoryStorage implements IStorage
 {
@@ -47,10 +64,10 @@ class Fixture
     }
 
     /** A service over the dev graph records of `graphs` (a fresh service over the same database is a restart). */
-    public static ServiceOver(graphs: EnvServerDatabase, packages: MemoryStorage): DevGraphService
+    public static ServiceOver(graphs: EnvServerDatabase, packages: MemoryStorage, materializer?: IDevGraphMaterializer): DevGraphService
     {
         const rows = new EnvironmentRecords<DevGraphRow>(graphs, EnvServerRegistry.DevGraphs, Fixture.Environment)
-        return new DevGraphService(new DevGraphStore(rows), new GraphPackageIngest(packages), new GraphPackageReader(packages))
+        return new DevGraphService(new DevGraphStore(rows), new GraphPackageIngest(packages), new GraphPackageReader(packages), materializer)
     }
 
     public static Pkg(id: string, version: string, modelJson: string = '{}'): ContributedPackageDto
@@ -126,6 +143,29 @@ test('a first contribution appears in the returned detail and in a fresh GetGrap
     const fresh = await Fixture.ServiceOver(graphs, packages).GetGraph(Fixture.Ref())
     assert.deepEqual(Fixture.Keys(fresh.packages), ['a@1', 'b@1'])
     assert.ok(packages.Files.has('a/1/model.json'))
+})
+
+test('contributing materializes the graph\'s effective packages into the live read graph', async () =>
+{
+    const materializer = new SpyMaterializer()
+    const service = Fixture.ServiceOver(EnvServerTestDatabase.Mem(), new MemoryStorage(), materializer)
+    await Fixture.Create(service, 'd')
+    await service.ContributeGraph({ graphName: 'g1', solutionId: 's1', packages: [Fixture.Pkg('a', '1')] })
+    // a second solution's slice: the live graph is composed from the deduped UNION of all slices
+    await service.ContributeGraph({ graphName: 'g1', solutionId: 's2', packages: [Fixture.Pkg('b', '1')] })
+    assert.equal(materializer.Materialized.length, 2)
+    assert.equal(materializer.Materialized[0].name, 'g1')
+    assert.deepEqual(Fixture.Keys(materializer.Materialized[0].packages), ['a@1'])
+    assert.deepEqual(Fixture.Keys(materializer.Materialized[1].packages), ['a@1', 'b@1'])
+})
+
+test('deleting a graph clears it from the live read graph', async () =>
+{
+    const materializer = new SpyMaterializer()
+    const service = Fixture.ServiceOver(EnvServerTestDatabase.Mem(), new MemoryStorage(), materializer)
+    await Fixture.Create(service, 'd')
+    await service.DeleteGraph(Fixture.Ref())
+    assert.deepEqual(materializer.Cleared, ['g1'])
 })
 
 test('a second solution unions with the first, deduped, order stable', async () =>

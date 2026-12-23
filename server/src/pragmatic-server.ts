@@ -41,6 +41,8 @@ import { DevGraphStore } from './host/graphs/dev-graph-store.js'
 import { GraphPackageIngest } from './host/graphs/graph-package-ingest.js'
 import { GraphPackageReader } from './host/graphs/graph-package-reader.js'
 import { DevGraphService, type IDevGraphService } from './host/graphs/dev-graph-service.js'
+import { DevLoadedGraphHost } from './host/graphs/dev-loaded-graph-host.js'
+import { DevLoadedGraphStore } from './host/graphs/dev-loaded-graph-store.js'
 import { DevGraphEngineHost, LoggerDevEngineDiagnostics, type IDevGraphEngine } from './host/engine/dev-graph-engine-host.js'
 import { LoggerDevWriteDiagnostics } from './host/engine/server-model-workspace.js'
 import { AccessScopeSource, LoggerScopeDiagnostics, type IGraphScope } from './host/engine/access-scope-source.js'
@@ -192,7 +194,9 @@ export class PragmaticServer implements IEnvironmentGraphHost
     private appIngest: AppIngestService | undefined
     private devGraphService: IDevGraphService | undefined
     private devEngine: DevGraphEngineHost | undefined
+    private devLoadedGraph: DevLoadedGraphHost | undefined
     private devScopes: Promise<AccessScopeSource> | undefined
+    private devReadScopes: Promise<AccessScopeSource> | undefined
     private devCypher: EngineCypherQuery | undefined
     private devModelView: DevModelView | undefined
     private devConnectors: EngineConnectorService | undefined
@@ -523,7 +527,7 @@ export class PragmaticServer implements IEnvironmentGraphHost
     public GraphService(): IDevGraphService
     {
         this.AssertDevelopmentPurpose()
-        this.devGraphService ??= new DevGraphService(new DevGraphStore(this.Records(EnvServerRegistry.DevGraphs)), new GraphPackageIngest(this.PackagesStorage()), new GraphPackageReader(this.PackagesStorage()))
+        this.devGraphService ??= new DevGraphService(new DevGraphStore(this.Records(EnvServerRegistry.DevGraphs)), new GraphPackageIngest(this.PackagesStorage()), new GraphPackageReader(this.PackagesStorage()), this.DevLoadedGraph())
         return this.devGraphService
     }
 
@@ -990,6 +994,22 @@ export class PragmaticServer implements IEnvironmentGraphHost
     }
 
     /**
+     * The dev environment's live READ graph (ruling S4 analogue for dev): a `graph/contribute` materializes the graph's
+     * effective packages here, and the dev `cypher/query` read plane serves it (the Plexus graph viewer reads it over
+     * the inspect relay). Until a graph is contributed it delegates to {@link PragmaticServer.DevEngine} (the active
+     * solution), so authoring is unchanged. Memoized; disposed with the server. Development environments only.
+     */
+    public DevLoadedGraph(): DevLoadedGraphHost
+    {
+        if (this.disposing !== undefined)
+        {
+            throw new Error(PragmaticServer.DisposedMessage)
+        }
+        this.devLoadedGraph ??= new DevLoadedGraphHost(this.PackagesStorage(), this.DevEngine(), new DevLoadedGraphStore(this.Records(EnvServerRegistry.DevLoadedGraph)), () => this.root.Services())
+        return this.devLoadedGraph
+    }
+
+    /**
      * The dev environment's access scopes over {@link PragmaticServer.DevEngine}: unrestricted for every principal the
      * PolicyGate admits (AccessScopeSource under DevScopeRules, PR13), diagnostics on the configured logger. Built on first use, disposed
      * with the server.
@@ -1016,10 +1036,36 @@ export class PragmaticServer implements IEnvironmentGraphHost
         return this.devScopes
     }
 
-    /** The dev `cypher/query` and `cypher/models` on the engine, under each caller's dev scope. */
+    /**
+     * The dev read plane's access scopes over {@link PragmaticServer.DevLoadedGraph} (the live graph, or the active
+     * solution while none is loaded). Same DevScopeRules as {@link PragmaticServer.DevScopes}, but bound to the read
+     * engine so `cypher/query`'s scope matches the engine it runs against. Built on first use, disposed with the server.
+     */
+    public DevReadScopes(): Promise<AccessScopeSource>
+    {
+        if (this.disposing !== undefined)
+        {
+            return Promise.reject(new Error(PragmaticServer.DisposedMessage))
+        }
+        if (this.devReadScopes === undefined)
+        {
+            const built = this.BuildDevReadScopes()
+            this.devReadScopes = built
+            built.catch(() =>
+            {
+                if (this.devReadScopes === built)
+                {
+                    this.devReadScopes = undefined
+                }
+            })
+        }
+        return this.devReadScopes
+    }
+
+    /** The dev `cypher/query` and `cypher/models` on the live READ graph, under each caller's dev read scope. */
     public DevCypher(): EngineCypherQuery
     {
-        this.devCypher ??= new EngineCypherQuery(this.DevEngine(), () => this.DevScopes())
+        this.devCypher ??= new EngineCypherQuery(this.DevLoadedGraph(), () => this.DevReadScopes())
         return this.devCypher
     }
 
@@ -1055,6 +1101,12 @@ export class PragmaticServer implements IEnvironmentGraphHost
     private async BuildDevScopes(): Promise<AccessScopeSource>
     {
         const engine = this.DevEngine()
+        return new AccessScopeSource(engine, new DevScopeRules(() => this.ActiveSolutionName()), new LoggerScopeDiagnostics(this.options.logger ?? new NullLogger()))
+    }
+
+    private async BuildDevReadScopes(): Promise<AccessScopeSource>
+    {
+        const engine = this.DevLoadedGraph()
         return new AccessScopeSource(engine, new DevScopeRules(() => this.ActiveSolutionName()), new LoggerScopeDiagnostics(this.options.logger ?? new NullLogger()))
     }
 
@@ -1159,10 +1211,14 @@ export class PragmaticServer implements IEnvironmentGraphHost
                 {
                     try
                     {
-                        // the model view and the scope source unsubscribe from the engine host before the engine goes
+                        // the model view and the scope sources unsubscribe from the engine hosts before the engines go
                         this.devModelView?.dispose()
                         const scopes = await this.devScopes?.catch(() => undefined)
                         scopes?.dispose()
+                        const readScopes = await this.devReadScopes?.catch(() => undefined)
+                        readScopes?.dispose()
+                        // the loaded-graph host subscribes to the dev engine's Changed, so dispose it first
+                        await this.devLoadedGraph?.dispose()
                         await this.devEngine?.dispose()
                     }
                     finally

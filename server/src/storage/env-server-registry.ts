@@ -10,6 +10,8 @@ export enum EnvServerRegistry
     PendingBackfill = 'env_pending_backfill',
     /** A runtime environment's last promoted graph set (one record per environment). */
     LoadedGraph = 'env_loaded_graph',
+    /** A development environment's live (materialized) graph: which named graph is loaded and its package refs (one record per environment). */
+    DevLoadedGraph = 'env_dev_loaded_graph',
     /** The applications of an environment: manifests per version and the live pointer (one record per application). */
     Applications = 'env_applications',
     /** The pre-A5 file data imports, one completion record per environment (`pre-a5/<environmentId>`). */
