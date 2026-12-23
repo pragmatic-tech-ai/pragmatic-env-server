@@ -107,7 +107,9 @@ the inspect/cypher plane routes to that graph's engine.
 - Con: needs (a) a per-graph engine host in env-server, (b) a wire way for the viewer to name
   the graph it queries, (c) a small Plexus viewer change to send that name.
 
-**Recommendation: Option G.**
+**Recommendation: see §7 Resolution.** After the two journey-lane facts below, Option G as
+stated (the viewer connecting to a *specific named graph*) turned out to be unreachable over the
+current wire, so the chosen closure is the **dev analogue of the runtime promote** (§7).
 
 ## 6. Proposed implementation (Option G)
 
@@ -152,20 +154,53 @@ Either way the materialized node/edge shape is already what the viewer decodes
   target/connection so the wire carries it. **This is the piece most likely to overlap with the
   unpushed "Graph Data Workbench" branch** (see §7).
 
-## 7. Open question / dependency (must resolve before finalizing 6b/6d)
+## 7. Resolution (2026-12-23, after two journey-lane facts)
 
-The end-to-end "connect to the named graph and see it" requires the viewer to connect to a
-**specific named graph**. Origin Plexus does not (graphName is title-only; the wire is per-env).
-Eugene has an unpushed local "Graph Data Workbench" Plexus branch (commit 4d0814df, 13 commits,
-`graph-workbench` module) that the journey spec uses and that this cloud thread cannot see.
+The journey lane confirmed two facts that settle the design:
 
-- If that branch already defines how the client names the graph it connects to, the env-server
-  routing (§6b) must match that contract.
-- If it does not, we define the contract here and the viewer adopts it.
+1. **The viewer opens the *environment*, with no graph selector.** `GraphViewerService.OpenGraph`
+   → `GraphCypherSource.LoadRoots` runs `MATCH (n) WHERE NOT ()-->(n) RETURN n` via
+   `api.environments.Cypher(envTarget, cypher)` with **no modelId and no graph name**. The
+   `cypher/*` wire carries only an optional `modelId`; `graphName` exists only on `graph/*`. The
+   Graph Data Workbench branch adds **no server code** and keeps this per-env seam.
+2. **journey1-dev is a plain Development env** (not runtime-co-hosted). The inspect connection
+   presents the plain realm session token (no Develop/RunTest scope), so
+   `EffectivePurposeResolver` falls to the env's own purpose = Development → the connection reads
+   the **Development cypher stack** (`DevCypher` over `DevEngine`, the active solution).
 
-The env-server per-graph materialization (§6a) is **independent of this** and can be built now.
-The routing + viewer contract (§6b/6c/6d) is **blocked on** seeing the workbench connect
-contract (or Eugene pushing that branch).
+So **Option G is unreachable** over the current wire without a new protocol + viewer change the
+workbench deliberately isn't making, and per-named-graph viewing can't work at all while the
+cypher plane takes no graph selector.
+
+**Chosen closure — the dev analogue of the runtime promote.** Publishing a graph composes its
+**effective packages** into a live `GraphEngine` (via the same `EnvironmentCatalogComposer` +
+`StoragePackageSource` + `GraphEngine.Open/Upgrade` machinery `EnvironmentEngineHost` uses for
+runtime promote), and the **Development read plane the viewer uses (`cypher/query` over the
+inspect connection) serves that engine**, so the viewer's whole-graph no-modelId query returns
+the published nodes. This needs **no protocol change and no viewer change**; it is "one
+architecture" (identical compose/Upgrade as runtime) and keeps live Cypher (not the ExportGraph
+read-around).
+
+### 7a. Implementation shape (env-server)
+
+- A dev "loaded graph" engine: compose a named graph's `EffectivePackages` and
+  `GraphEngine.Upgrade`, mirroring `EnvironmentEngineHost`/`LoadEnvironmentGraph` but on the
+  Development surface (no `AssertRuntimePurpose`). Persist which named graph is live (mirror
+  `PromoteRecords`) so it survives a restart.
+- Trigger: `DevGraphService.ContributeGraph` (and a dev `graph/load`/`graph/loaded` aligned with
+  the runtime seam) materializes after the catalog write. Compose failure → `InvalidParams`,
+  catalog untouched (same contract as `LoadEnvironmentGraph`).
+- Read-plane routing: the Development `cypher/query` (inspect) serves the loaded-graph engine
+  when a graph is loaded; authoring (`develop`: `model/view`, `cypher/execute`) stays on the
+  active-solution `DevEngine`. The inspect-vs-develop plane split is validated against the live
+  journey env as the first implementation task (the one routing detail that depends on how the
+  console relays the connection).
+
+### 7b. Deferred (separate, larger — not a journey blocker)
+
+True per-named-graph selection (several independently viewable named graphs in one env) needs a
+graph selector added to the `cypher/*` wire (or a graph-scoped relay) **and** a viewer change to
+send it. That is really the Graph Data Workbench's own later project; file as a follow-up.
 
 ## 8. Governance / ceilings
 
