@@ -2,6 +2,7 @@ import { GraphEngine, StorageKind, type ISchemaDescription, type ISignal, type I
 import { StoragePackageSource } from '@pragmatic-tech-ai/todl'
 import { DeliveryChannel, EngineCellMapper, EnvironmentCatalogComposer, SystemNames, type IEnvironmentCatalog, type IPackageDelivery } from '@pragmatic-tech-ai/todl/engine'
 import { type IDisposable, type IServiceProvider, type IStorage } from '@pragmatic-tech-ai/todl-runtime'
+import { StructuredLogger, type ILogger } from '@pragmatic-tech-ai/pragmatic-observability'
 import { AsyncMutex } from '../cypher/async-mutex.js'
 import { EngineHostChanged } from '../engine/engine-host-changed.js'
 import type { IEngineSnapshot, IGraphEngineHost } from '../engine/graph-engine-host.js'
@@ -47,6 +48,9 @@ export class DevLoadedGraphHost implements IGraphEngineHost, IDisposable
     public static readonly PrepareTimeoutMs = 30000
     private static readonly NoIdentityMessage = 'invariant: a loaded dev graph with external connector plans has no external identity'
     private static readonly DisposedMessage = 'The dev loaded-graph host has been disposed'
+    // Logged by error NAME only: a compose failure's message can carry a package path, which must not reach the log.
+    private static readonly MaterializeFailedMessage = 'dev loaded graph kept its previous composition; the contributed graph did not compose: '
+    private static readonly UnknownErrorName = 'UnknownError'
 
     public readonly Changed: ISignal<void>
 
@@ -65,6 +69,7 @@ export class DevLoadedGraphHost implements IGraphEngineHost, IDisposable
         private readonly store: DevLoadedGraphStore,
         /** Resolves the `DataSourceAdapterCatalog` and the services external connectors open with. */
         private readonly services: () => IServiceProvider,
+        private readonly logger: ILogger = StructuredLogger.ToStdout(),
     )
     {
         this.Changed = this.changed
@@ -111,18 +116,40 @@ export class DevLoadedGraphHost implements IGraphEngineHost, IDisposable
      */
     public async Materialize(graphName: string, refs: readonly PackageRef[]): Promise<void>
     {
-        await this.mutex.Run(async () =>
+        const materialized = await this.mutex.Run(async () =>
         {
             if (this.disposing !== undefined) throw new Error(DevLoadedGraphHost.DisposedMessage)
             const copied = refs.map(ref => ({ id: ref.id, version: ref.version }))
-            const next = await this.Open({ name: graphName, refs: copied })
-            await this.store.Save({ name: graphName, packages: copied, loadedAt: new Date().toISOString() })
-            const previous = this.opened
-            this.opened = next
-            this.state = { name: graphName, refs: copied }
-            if (previous !== undefined) await previous.dispose()
+            let opened: OpenedLoadedGraph | undefined
+            try
+            {
+                // Compose + open FIRST, then persist the pointer and swap it in.
+                opened = await this.Open({ name: graphName, refs: copied })
+                await this.store.Save({ name: graphName, packages: copied, loadedAt: new Date().toISOString() })
+                const previous = this.opened
+                this.opened = opened
+                this.state = { name: graphName, refs: copied }
+                if (previous !== undefined) await previous.dispose()
+                return true
+            }
+            catch (error)
+            {
+                // A contributed graph that does not compose (e.g. a malformed or empty package) must never crash the
+                // contribute or corrupt the live read plane: keep the previous composition (the viewer keeps serving
+                // the active solution until a composable graph is contributed) and persist nothing. Mirrors
+                // DevGraphEngineHost's non-fatal CatalogFailed posture; logged by error name only so no path leaks.
+                if (opened !== undefined && opened !== this.opened) await opened.dispose().catch(() => undefined)
+                this.logger.Error(DevLoadedGraphHost.MaterializeFailedMessage + DevLoadedGraphHost.NameOf(error))
+                return false
+            }
         })
-        this.changed.Raise()
+        if (materialized) this.changed.Raise()
+    }
+
+    /** The error's name only (its message can carry a package path, which must not reach the log). */
+    private static NameOf(error: unknown): string
+    {
+        return error instanceof Error ? error.name : DevLoadedGraphHost.UnknownErrorName
     }
 
     /** Drops `graphName` from the live read plane (reads fall back to the active solution) when it is the loaded one. */
