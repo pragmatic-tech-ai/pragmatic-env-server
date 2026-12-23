@@ -39,6 +39,16 @@ export class GraphNameInvalidError extends Error
     }
 }
 
+/**
+ * Materializes a dev graph's effective packages into the live READ engine (and clears it on delete), so the graph
+ * viewer's `MATCH (n)` returns the contributed nodes. Implemented by {@link DevLoadedGraphHost}.
+ */
+export interface IDevGraphMaterializer
+{
+    Materialize(graphName: string, packages: readonly PackageRef[]): Promise<void>
+    Clear(graphName: string): Promise<void>
+}
+
 export interface IDevGraphService
 {
     CreateGraph(params: GraphCreateParamsDto): Promise<GraphSummaryDto>
@@ -57,7 +67,7 @@ export class DevGraphService implements IDevGraphService
     private static readonly KeySeparator = '\u0000'
     private static readonly GraphNamePattern = /^[a-z0-9][a-z0-9-]*$/
 
-    public constructor(private readonly store: DevGraphStore, private readonly ingest: GraphPackageIngest, private readonly reader: GraphPackageReader)
+    public constructor(private readonly store: DevGraphStore, private readonly ingest: GraphPackageIngest, private readonly reader: GraphPackageReader, private readonly materializer?: IDevGraphMaterializer)
     {
     }
 
@@ -113,6 +123,8 @@ export class DevGraphService implements IDevGraphService
             throw new GraphNotFoundError(params.graphName)
         }
         await this.store.Remove(params.graphName)
+        // If this graph was the live one, the read plane falls back to the active solution again.
+        await this.materializer?.Clear(params.graphName)
     }
 
     /** Replaces one solution's slice. Package bytes are ingested first so a Conflict leaves the manifest untouched.
@@ -128,6 +140,8 @@ export class DevGraphService implements IDevGraphService
         await this.ingest.Store(params.packages)
         record.slices[params.solutionId] = params.packages.map(p => ({ id: p.id, version: p.version }))
         await this.store.Put(record)
+        // Make the contribution live: compose the graph's effective packages into the read engine the viewer queries.
+        await this.materializer?.Materialize(record.name, DevGraphService.EffectivePackages(record))
         return DevGraphService.ToDetail(record)
     }
 
