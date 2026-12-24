@@ -3,7 +3,7 @@
   "version": 1,
   "name": "Sample",
   "members": [
-    { "path": "models", "type": "meta-model" }
+    { "path": "models", "type": "ontology" }
   ],
   "settings": {},
   "bags": {}

@@ -27,9 +27,9 @@ namespace shop {
 
     private static WriteSolution(dir: string, modelTodl: string): void
     {
-        writeFileSync(join(dir, 'Sample.pksln'), JSON.stringify({ kind: 'todl-solution', version: 1, name: 'Sample', members: [{ path: 'models', type: 'meta-model' }], settings: {}, bags: {} }))
+        writeFileSync(join(dir, 'Sample.pksln'), JSON.stringify({ kind: 'todl-solution', version: 1, name: 'Sample', members: [{ path: 'models', type: 'ontology' }], settings: {}, bags: {} }))
         mkdirSync(join(dir, 'models'), { recursive: true })
-        writeFileSync(join(dir, 'models', 'project.plexus'), JSON.stringify({ type: 'meta-model', name: 'Shop Model', id: 'shop-model', packageVersion: '0.1.0' }))
+        writeFileSync(join(dir, 'models', 'project.plexus'), JSON.stringify({ type: 'ontology', name: 'Shop Model', id: 'shop-model', packageVersion: '0.1.0' }))
         writeFileSync(join(dir, 'models', 'model.todl'), modelTodl)
     }
 

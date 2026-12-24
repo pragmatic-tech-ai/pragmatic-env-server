@@ -27,10 +27,10 @@ class CypherSurfaceFixture
     private static readonly SecondMemberDir = 'models2'
     private static readonly SecondModelFile = join('models2', 'model.todl')
     private static readonly SecondProjectFile = join('models2', 'project.plexus')
-    private static readonly SecondProject = '{ "type": "meta-model", "name": "Second Model", "id": "second-model", "packageVersion": "0.1.0" }'
+    private static readonly SecondProject = '{ "type": "ontology", "name": "Second Model", "id": "second-model", "packageVersion": "0.1.0" }'
     private static readonly SolutionFile = 'Sample.pksln'
-    private static readonly SecondMemberEntry = '{ "path": "models2", "type": "meta-model" }'
-    private static readonly FirstMemberEntry = '{ "path": "models", "type": "meta-model" }'
+    private static readonly SecondMemberEntry = '{ "path": "models2", "type": "ontology" }'
+    private static readonly FirstMemberEntry = '{ "path": "models", "type": "ontology" }'
     public static readonly SecondModelTodl = 'namespace acme { model Extra : acme { Service s3 { label = "gamma"; } } }'
     public static readonly LabelQuery = 'MATCH (a:Service) RETURN a.label'
     public static readonly OrderedQuery = 'MATCH (a) RETURN a.label ORDER BY a.label'

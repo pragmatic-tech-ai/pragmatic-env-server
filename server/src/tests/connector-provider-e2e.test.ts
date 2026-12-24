@@ -110,9 +110,9 @@ namespace shop {
   }
 }
 `
-        writeFileSync(join(dir, PackE2E.SolutionFile), JSON.stringify({ kind: 'todl-solution', version: 1, name: 'Sample', members: [{ path: PackE2E.ModelsDir, type: 'meta-model' }], settings: {}, bags: {} }))
+        writeFileSync(join(dir, PackE2E.SolutionFile), JSON.stringify({ kind: 'todl-solution', version: 1, name: 'Sample', members: [{ path: PackE2E.ModelsDir, type: 'ontology' }], settings: {}, bags: {} }))
         mkdirSync(join(dir, PackE2E.ModelsDir), { recursive: true })
-        writeFileSync(join(dir, PackE2E.ModelsDir, PackE2E.ProjectFile), JSON.stringify({ type: 'meta-model', name: 'Shop Model', id: 'shop-model', packageVersion: '0.1.0' }))
+        writeFileSync(join(dir, PackE2E.ModelsDir, PackE2E.ProjectFile), JSON.stringify({ type: 'ontology', name: 'Shop Model', id: 'shop-model', packageVersion: '0.1.0' }))
         writeFileSync(join(dir, PackE2E.ModelsDir, PackE2E.ModelFile), todl)
     }
 

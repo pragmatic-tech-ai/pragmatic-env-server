@@ -36,9 +36,9 @@ namespace shop {
     private static SolutionDir(): string
     {
         const dir = mkdtempSync(join(tmpdir(), Fixture.DirPrefix))
-        writeFileSync(join(dir, Fixture.SolutionFile), JSON.stringify({ kind: 'todl-solution', version: 1, name: 'Sample', members: [{ path: Fixture.ModelsDir, type: 'meta-model' }], settings: {}, bags: {} }))
+        writeFileSync(join(dir, Fixture.SolutionFile), JSON.stringify({ kind: 'todl-solution', version: 1, name: 'Sample', members: [{ path: Fixture.ModelsDir, type: 'ontology' }], settings: {}, bags: {} }))
         mkdirSync(join(dir, Fixture.ModelsDir), { recursive: true })
-        writeFileSync(join(dir, Fixture.ModelsDir, Fixture.ProjectFile), JSON.stringify({ type: 'meta-model', name: 'Shop Model', id: 'shop-model', packageVersion: '0.1.0' }))
+        writeFileSync(join(dir, Fixture.ModelsDir, Fixture.ProjectFile), JSON.stringify({ type: 'ontology', name: 'Shop Model', id: 'shop-model', packageVersion: '0.1.0' }))
         writeFileSync(join(dir, Fixture.ModelsDir, Fixture.ModelFile), Fixture.ModelTodl)
         return dir
     }

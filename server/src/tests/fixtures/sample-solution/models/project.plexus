@@ -1,5 +1,5 @@
 {
-  "type": "meta-model",
+  "type": "ontology",
   "name": "Sample Model",
   "id": "sample-model",
   "packageVersion": "0.1.0"
