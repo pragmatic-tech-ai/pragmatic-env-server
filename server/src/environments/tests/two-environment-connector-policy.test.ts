@@ -61,9 +61,9 @@ namespace shop {
     private static SolutionDir(): string
     {
         const dir = mkdtempSync(join(tmpdir(), TwoEnvironmentPolicyFixture.SolutionPrefix))
-        writeFileSync(join(dir, TwoEnvironmentPolicyFixture.SolutionFile), JSON.stringify({ kind: 'todl-solution', version: 1, name: 'Sample', members: [{ path: TwoEnvironmentPolicyFixture.ModelsDir, type: 'meta-model' }], settings: {}, bags: {} }))
+        writeFileSync(join(dir, TwoEnvironmentPolicyFixture.SolutionFile), JSON.stringify({ kind: 'todl-solution', version: 1, name: 'Sample', members: [{ path: TwoEnvironmentPolicyFixture.ModelsDir, type: 'ontology' }], settings: {}, bags: {} }))
         mkdirSync(join(dir, TwoEnvironmentPolicyFixture.ModelsDir), { recursive: true })
-        writeFileSync(join(dir, TwoEnvironmentPolicyFixture.ModelsDir, TwoEnvironmentPolicyFixture.ProjectFile), JSON.stringify({ type: 'meta-model', name: 'Shop Model', id: 'shop-model', packageVersion: '0.1.0' }))
+        writeFileSync(join(dir, TwoEnvironmentPolicyFixture.ModelsDir, TwoEnvironmentPolicyFixture.ProjectFile), JSON.stringify({ type: 'ontology', name: 'Shop Model', id: 'shop-model', packageVersion: '0.1.0' }))
         writeFileSync(join(dir, TwoEnvironmentPolicyFixture.ModelsDir, TwoEnvironmentPolicyFixture.ModelFile), TwoEnvironmentPolicyFixture.ModelTodl)
         return dir
     }

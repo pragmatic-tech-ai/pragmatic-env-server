@@ -150,17 +150,17 @@ class ExecFixture
 
     public static BaseProject(): string
     {
-        return JSON.stringify({ type: 'meta-model', name: 'Base', id: ExecFixture.BaseId, packageVersion: ExecFixture.PackageVersion })
+        return JSON.stringify({ type: 'ontology', name: 'Base', id: ExecFixture.BaseId, packageVersion: ExecFixture.PackageVersion })
     }
 
     public static ModelProject(): string
     {
-        return JSON.stringify({ type: 'meta-model', name: 'Sample Model', id: 'sample-model', packageVersion: ExecFixture.PackageVersion, metaModels: [{ id: ExecFixture.BaseId, version: ExecFixture.PackageVersion }] })
+        return JSON.stringify({ type: 'ontology', name: 'Sample Model', id: 'sample-model', packageVersion: ExecFixture.PackageVersion, metaModels: [{ id: ExecFixture.BaseId, version: ExecFixture.PackageVersion }] })
     }
 
     public static SolutionManifest(): string
     {
-        return JSON.stringify({ kind: 'todl-solution', version: 1, name: ExecFixture.SolutionName, members: [{ path: ExecFixture.BaseDir, type: 'meta-model' }, { path: ExecFixture.ModelsDir, type: 'meta-model' }], settings: {}, bags: {} })
+        return JSON.stringify({ kind: 'todl-solution', version: 1, name: ExecFixture.SolutionName, members: [{ path: ExecFixture.BaseDir, type: 'ontology' }, { path: ExecFixture.ModelsDir, type: 'ontology' }], settings: {}, bags: {} })
     }
 
     /** The base member: the schema, a taxonomy whose terms the solution package owns, and the model BaseM. */
