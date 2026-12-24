@@ -2,5 +2,5 @@
  *  at every descriptor change; the platform release and the tenant admin console's catalogue carry the same digest). */
 export class EnvServerDescriptorPin
 {
-    public static readonly Digest = 'sha256:5bcb8168b08d11b3c427f8f6d0e2631b8288153a4f874c7671b2f84b3d9942f2'
+    public static readonly Digest = 'sha256:bf173fbe42c2f4ca24ac486b8730b272b9321778e051568e207b3ac57a139293'
 }
